@@ -1,5 +1,7 @@
 # Javbuddy Companion
 
+[![CI](https://github.com/javbuddy/javbuddy-companion/actions/workflows/ci.yml/badge.svg)](https://github.com/javbuddy/javbuddy-companion/actions/workflows/ci.yml)
+
 A Chrome extension (Manifest V3) for [Javbuddy](https://github.com/javbuddy/javbuddy). It marks release codes on the
 web pages you browse with their status in your library, so you can see at a glance what you already have. Each code
 becomes a softly tinted chip with a status dot:

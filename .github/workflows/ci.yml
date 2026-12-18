@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Type check
+        run: npm run compile
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build and zip
+        run: npm run zip
+
+      - name: E2E smoke test (headless Chrome, mock Javbuddy)
+        run: |
+          npm run build:e2e
+          npm run e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
+      - name: Upload extension zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: javbuddy-companion-chrome
+          path: .output/*-chrome.zip
+          if-no-files-found: error
