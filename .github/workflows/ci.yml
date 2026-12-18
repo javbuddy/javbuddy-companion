@@ -37,16 +37,17 @@ jobs:
       - name: Build and zip
         run: npm run zip
 
-      - name: E2E smoke test (headless Chrome, mock Javbuddy)
-        run: |
-          npm run build:e2e
-          npm run e2e
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-
+      # Before the E2E build, which clears .output.
       - name: Upload extension zip
         uses: actions/upload-artifact@v7
         with:
           name: javbuddy-companion-chrome
           path: .output/*-chrome.zip
           if-no-files-found: error
+
+      - name: E2E smoke test (headless Chrome, mock Javbuddy)
+        run: |
+          npm run build:e2e
+          npm run e2e
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
