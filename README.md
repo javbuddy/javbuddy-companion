@@ -57,6 +57,10 @@ The options page opens on first install:
   **Read-only mode** in the options turns off every action that changes Javbuddy.
 - **The page is left alone.** A code's text is wrapped in a chip; the page's own elements are never replaced, and the
   chips are removed cleanly when the extension is turned off or reloaded.
+- **The page learns as little as possible.** A chip's colour shows its status, but chips carry no codes, statuses or
+  movie titles in their attributes, and the hover card sits in a closed shadow root the page can't read. Only your own
+  clicks count: a script on the page can't open the card or press *Add to wanted*. At most 1000 different codes are
+  looked up per page, so a page can't list your library by writing every code into itself.
 
 See [docs/design.md](docs/design.md) for the full design and the roadmap.
 
@@ -79,8 +83,8 @@ In the dev browser, open the extension options, connect to `http://127.0.0.1:809
 | `npm test` | Unit tests (Vitest) |
 | `npm run build:e2e && npm run e2e` | Smoke test in headless Chromium against the mock server (`CHROME_PATH` picks the browser, `HEADFUL=1` shows it, `SCREENSHOTS=<dir>` saves screenshots) |
 
-The E2E build is the only one with a host permission in its manifest (for `127.0.0.1`), because automated tests can't
-click Chrome's permission prompt. Never ship it.
+The E2E build (`--mode e2e`) is the only one with a host permission in its manifest (for `127.0.0.1`), because automated
+tests can't click Chrome's permission prompt. Never ship it; CI checks that the production build has none.
 
 Stack: [WXT](https://wxt.dev) + TypeScript, no UI framework.
 

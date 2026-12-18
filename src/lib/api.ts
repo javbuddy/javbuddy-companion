@@ -139,22 +139,35 @@ async function request<T>(conn: Connection | null, method: string, path: string,
     throw new ApiError('network', `Can't reach Javbuddy at ${conn.baseUrl}: ${(e as Error).message}`);
   }
 
+  const isJson = /^application\/([\w.+-]+\+)?json\b/i.test(response.headers.get('content-type') ?? '');
+
   if (response.ok) {
-    return (response.status === 204 ? undefined : await response.json()) as T;
+    if (response.status === 204) return undefined as T;
+    // A login page or proxy page that answers 200 is not Javbuddy: say so instead of failing to parse it.
+    if (!isJson) throw new ApiError('http', `${conn.baseUrl} answered with a page, not Javbuddy's API: check the address.`, response.status);
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new ApiError('http', 'Javbuddy sent a response that is not valid JSON.', response.status);
+    }
   }
 
   let problem: Problem | undefined;
-  try {
-    problem = (await response.json()) as Problem;
-  } catch {
-    // not JSON (e.g. a reverse proxy's error page)
+  if (isJson) {
+    try {
+      problem = (await response.json()) as Problem;
+    } catch {
+      // not valid JSON after all
+    }
   }
   if (response.status === 401) throw new ApiError('unauthorized', 'Javbuddy rejected the API key.', 401, problem);
-  if (response.status === 404 && path === '/queue/status') {
+  // Every route the extension calls exists in Javbuddy ≥ 0.14.0, and with the API off (Api__Key unset) every /api
+  // route answers 404: a 404 means the API is off, or this isn't (a new enough) Javbuddy.
+  if (response.status === 404) {
     throw new ApiError('api-disabled', 'Javbuddy answered 404: is the API on (Api__Key set) and is this Javbuddy ≥ 0.14.0?', 404, problem);
   }
   const detail = problem?.detail ?? problem?.title ?? response.statusText;
-  throw new ApiError('http', `Javbuddy answered ${response.status}: ${detail}`, response.status, problem);
+  throw new ApiError('http', `Javbuddy answered ${response.status}${detail ? `: ${detail}` : ''}`, response.status, problem);
 }
 
 /** POST /movies/status, chunked at 500 codes. Results come back in request order. */

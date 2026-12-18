@@ -37,6 +37,17 @@ jobs:
       - name: Build and zip
         run: npm run zip
 
+      - name: Production manifest asks for no host access
+        run: |
+          node -e '
+            const m = JSON.parse(require("fs").readFileSync(".output/chrome-mv3/manifest.json", "utf8"));
+            if (m.host_permissions?.length || m.content_scripts?.length) {
+              console.error("The production manifest must not grant host access:", m.host_permissions, m.content_scripts);
+              process.exit(1);
+            }
+            console.log("OK: optional_host_permissions only:", m.optional_host_permissions);
+          '
+
       - name: Upload extension zip
         uses: actions/upload-artifact@v7
         with:

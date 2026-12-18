@@ -19,7 +19,37 @@
       <li>Matched despite another spelling: <b>118ABP-0123</b> (distributor prefix, zero-padding), FC2 PPV 1234567</li>
       <li>Wanted: IPX-456 · Downloading: MIDV-789 · Deleted: STARS-321</li>
       <li>Untracked: JUQ-999, PRED-555</li>
+      <li>Another spelling of an untracked code: JUQ-0999</li>
+      <li>A poster with a hostile content type: EVIL-001</li>
     </ul>
+
+    <h2>Rewritten in place</h2>
+    <p>A framework holds on to this text node and changes its text: <span id="live">Now playing: ABP-123</span></p>
+    <p id="pair"></p>
+    <p>Ticking all the time: <span id="clock"></span></p>
+    <script>
+      // Like a framework would: keep the text node and later write to it directly.
+      window.liveText = document.getElementById('live').firstChild;
+      // Two adjacent text nodes of the page's own, which must stay two.
+      window.pairA = document.createTextNode('Pair: ');
+      window.pairB = document.createTextNode('SSIS-001 here');
+      document.getElementById('pair').append(window.pairA, window.pairB);
+      // A page that never stops changing: scans must still happen.
+      setInterval(() => (document.getElementById('clock').textContent = new Date().toISOString()), 200);
+    </script>
+
+    <h2>Added quickly</h2>
+    <p>One every 50 ms for the first second, while the first lookup is still on its way:</p>
+    <div id="rapid"></div>
+    <script>
+      let n = 0;
+      const rapid = setInterval(() => {
+        const p = document.createElement('p');
+        p.textContent = `Rapid: RPD-${100 + n}`;
+        document.getElementById('rapid').append(p);
+        if (++n === 20) clearInterval(rapid);
+      }, 50);
+    </script>
 
     <h2>Inside links and file names</h2>
     <div class="grid">

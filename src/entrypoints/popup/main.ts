@@ -2,7 +2,7 @@ import { browser } from 'wxt/browser';
 import { getQueueStatus, type CodeLibraryStatus } from '@/lib/api';
 import { sendToTab, type CodeInfo } from '@/lib/messages';
 import { getConnection } from '@/lib/settings';
-import { CONTENT_SCRIPT_FILE, disableSite, enableSite, isSiteEnabled, sitePattern } from '@/lib/sites';
+import { CONTENT_SCRIPT_FILE, disableSite, enableSite, siteEnabledBy, sitePattern } from '@/lib/sites';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -96,12 +96,16 @@ async function main() {
 
   $('site').hidden = false;
   $('site-name').textContent = new URL(tab.url!).host;
-  const enabled = await isSiteEnabled(pattern);
-  $('enable').hidden = enabled;
-  $('disable').hidden = !enabled;
-  $('site-state').textContent = enabled
-    ? 'Enabled: codes are marked on every page of this site.'
-    : 'Not enabled. Enable it to mark codes on every visit, or scan just this page.';
+  const enabledBy = await siteEnabledBy(pattern);
+  $('enable').hidden = enabledBy !== null;
+  // Access for all sites is Chrome's to change (the extension's "Site access" setting), not this site's alone.
+  $('disable').hidden = enabledBy !== 'site';
+  $('site-state').textContent =
+    enabledBy === 'site'
+      ? 'Enabled: codes are marked on every page of this site.'
+      : enabledBy === 'all'
+        ? 'Enabled on all sites (Chrome\'s site access for this extension): codes are marked on every page.'
+        : 'Not enabled. Enable it to mark codes on every visit, or scan just this page.';
 
   $('enable').addEventListener('click', async () => {
     // permissions.request must run straight from the click. The background then registers the content script and

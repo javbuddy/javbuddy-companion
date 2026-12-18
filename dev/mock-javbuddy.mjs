@@ -74,6 +74,11 @@ const api = createServer(async (req, res) => {
 
   if (path.startsWith('/image-cache/')) {
     const code = decodeURIComponent(path.split('/')[2] ?? '');
+    if (code === 'EVIL-001') {
+      // A content type that would break out of the card's CSS url("…") if it went into the data: URL unchecked.
+      res.writeHead(200, { 'Content-Type': 'image/png"),url("http://127.0.0.1:8098/pwned' });
+      return res.end('not really a png');
+    }
     res.writeHead(200, { 'Content-Type': 'image/svg+xml' });
     return res.end(poster(code));
   }

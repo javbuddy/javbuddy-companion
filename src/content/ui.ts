@@ -3,8 +3,12 @@ import type { CodeInfo } from '@/lib/messages';
 import type { UntrackedMode } from '@/lib/settings';
 
 /**
- * The chips on codes and the hover card. The card lives in a shadow root; the chips carry their styles inline. Every
- * string from Javbuddy goes in as textContent, never as HTML.
+ * The chips on codes and the hover card. The card lives in a closed shadow root; the chips carry their styles inline.
+ * Every string from Javbuddy goes in as textContent, never as HTML.
+ *
+ * The page can read whatever we put in its DOM, so the chips hold as little as they can: no data-* attributes, and no
+ * movie titles outside the card. A chip's colour shows its status (that is its job), but what the library holds beyond
+ * that stays in the closed card. Only real (isTrusted) clicks act, so a page script can't press our buttons.
  */
 
 export const MARK_ATTR = 'data-javbuddy-mark';
@@ -59,8 +63,6 @@ export function createMark(info: CodeInfo, mode: UntrackedMode): HTMLElement {
 }
 
 export function updateMark(mark: HTMLElement, info: CodeInfo, mode: UntrackedMode): void {
-  mark.dataset.code = info.code;
-  mark.dataset.status = info.status;
   const chip = info.status !== 'untracked' || mode === 'badge';
   const tint = TINT[info.status];
   setStyles(
@@ -97,8 +99,7 @@ export function updateMark(mark: HTMLElement, info: CodeInfo, mode: UntrackedMod
         : { display: 'none' },
     );
   }
-  const title = info.title ? ` · ${info.title}` : '';
-  mark.title = `Javbuddy: ${info.matchedCode ?? info.code}: ${STATUS_LABEL[info.status]}${title}`;
+  mark.title = `Javbuddy: ${STATUS_LABEL[info.status]}`;
 }
 
 /** Takes the chip out again, leaving the code's text where it was. */
@@ -175,6 +176,8 @@ export class Card {
   private host: HTMLElement | null = null;
   private root: ShadowRoot | null = null;
   private anchor: HTMLElement | null = null;
+  /** The code the card is showing. */
+  private code: string | null = null;
   private hideTimer: number | undefined;
   private showTimer: number | undefined;
   pinned = false;
@@ -192,9 +195,10 @@ export class Card {
     if (this.host?.isConnected && this.root) return this.root;
     this.host = document.createElement('div');
     this.host.setAttribute(CARD_ATTR, '');
-    this.root = this.host.attachShadow({ mode: 'open' });
-    this.host.addEventListener('mouseenter', () => window.clearTimeout(this.hideTimer));
-    this.host.addEventListener('mouseleave', () => this.scheduleHide());
+    // Closed: the page can't reach into the card (its buttons, the movie's title, the poster) through host.shadowRoot.
+    this.root = this.host.attachShadow({ mode: 'closed' });
+    this.host.addEventListener('mouseenter', (e) => e.isTrusted && window.clearTimeout(this.hideTimer));
+    this.host.addEventListener('mouseleave', (e) => e.isTrusted && this.scheduleHide());
     document.documentElement.append(this.host);
     return this.root;
   }
@@ -220,6 +224,7 @@ export class Card {
     window.clearTimeout(this.hideTimer);
     this.pinned = false;
     this.anchor = null;
+    this.code = null;
     this.host?.remove();
     this.host = null;
     this.root = null;
@@ -228,6 +233,7 @@ export class Card {
   show(anchor: HTMLElement, info: CodeInfo, pinned: boolean): void {
     window.clearTimeout(this.hideTimer);
     this.anchor = anchor;
+    this.code = info.code;
     this.pinned = pinned;
     const root = this.ensureHost();
     root.replaceChildren(this.render(info));
@@ -241,7 +247,8 @@ export class Card {
 
   /** Re-renders the card if it is showing this code (after an add). */
   refresh(info: CodeInfo): void {
-    if (!this.root || !this.anchor || this.anchor.dataset.code !== info.code) return;
+    if (!this.root || !this.anchor || this.code?.toUpperCase() !== info.code.toUpperCase()) return;
+    this.code = info.code;
     const poster = this.root.querySelector<HTMLElement>('.poster')?.style.backgroundImage;
     this.root.replaceChildren(this.render(info));
     const el = this.root.querySelector<HTMLElement>('.poster');
@@ -249,9 +256,10 @@ export class Card {
   }
 
   private position(): void {
-    if (!this.host || !this.anchor) return;
+    if (!this.host || !this.root || !this.anchor) return;
     const rect = this.anchor.getBoundingClientRect();
-    const card = this.host.shadowRoot!.querySelector<HTMLElement>('.card')!;
+    const card = this.root.querySelector<HTMLElement>('.card');
+    if (!card) return;
     const { offsetWidth: w, offsetHeight: h } = card;
     const left = Math.max(8, Math.min(rect.left, window.innerWidth - w - 8));
     const below = rect.bottom + 6;
@@ -320,6 +328,7 @@ function button(label: string, variant: string, onClick: () => void): HTMLElemen
   const b = el('button', `btn ${variant}`.trim(), label);
   b.setAttribute('type', 'button');
   b.addEventListener('click', (e) => {
+    if (!e.isTrusted) return; // a script's click (the page's), not the user's
     e.preventDefault();
     e.stopPropagation();
     onClick();

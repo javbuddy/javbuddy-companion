@@ -204,8 +204,9 @@ subtly (dotted underline only, actions on hover).
 - **[WXT](https://wxt.dev) + TypeScript + Vite.** WXT is the actively maintained framework, generates the manifest,
   handles MV3 entrypoints, HMR, and Chrome/Firefox builds. (Plasmo appears to be in maintenance mode; CRXJS is a
   Vite plugin rather than a framework and Chromium-focused.)
-- UI: plain TS or a light framework (Preact/Svelte/Solid) for popup/options; hover card as a Web Component in a
-  Shadow DOM, so host-page CSS can't leak in or out.
+- UI: plain TS or a light framework (Preact/Svelte/Solid) for popup/options; hover card in a closed
+  Shadow DOM, so host-page CSS can't leak in or out and page scripts can't read it. Chips keep their state in the
+  content script (a WeakMap), not in data-* attributes, and only trusted (user) events act on them.
 - **Typed API client generated from Javbuddy's OpenAPI** document (`/api/v1/openapi.json`), e.g. with `openapi-typescript`.
   Stays in sync with the server contracts.
 - Tests: Vitest for the detector/regex and batching logic (fixture HTML pages), Playwright with the unpacked

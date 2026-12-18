@@ -35,7 +35,8 @@ export type Result<T> = { ok: true; value: T } | { ok: false; error: string; kin
 /** Content script / popup → background. */
 export type BackgroundRequest =
   | { type: 'get-config' }
-  | { type: 'get-statuses'; codes: string[] }
+  /** refresh: ask Javbuddy even if a cached or in-flight answer exists (after an add changed the library). */
+  | { type: 'get-statuses'; codes: string[]; refresh?: boolean }
   | { type: 'add-movie'; code: string }
   | { type: 'get-poster'; code: string }
   | { type: 'page-summary'; summary: PageSummary };
