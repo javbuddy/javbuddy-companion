@@ -137,6 +137,8 @@ try {
     }
     return false;
   }
+  // Scans wait for the page to settle, at most 1.5 s (the test page's clock never lets it), then for the lookup.
+  const settled = (fn, ...args) => page.waitForFunction(fn, { timeout: 5000, polling: 100 }, ...args).catch(() => {});
   const chipHandle = (selector, text) =>
     page.evaluateHandle((sel, t) => [...document.querySelectorAll(sel)].find((m) => m.textContent === t), selector, text).then((h) => h.asElement());
 
@@ -197,7 +199,7 @@ try {
 
   // A framework rewrites a decorated text node in place: the chip follows, and no stale copy of the old text stays.
   await page.evaluate(() => (window.liveText.nodeValue = 'Now playing: IPX-456'));
-  await sleep(1200);
+  await settled(() => document.querySelectorAll('#live [data-javbuddy-mark]').length > 0);
   const live = await page.$eval('#live', (el) => ({
     text: el.textContent,
     first: el.firstChild === window.liveText,
@@ -216,7 +218,7 @@ try {
     p.id = 'after-forged';
     document.body.append(p);
   });
-  await sleep(2000);
+  await settled(() => document.querySelectorAll('#after-forged [data-javbuddy-mark]').length > 0);
   badges = await chips();
   const afterForged = await page.$$eval('#after-forged [data-javbuddy-mark]', (els) => els.length);
   check('a forged script-started event leaves the chips working', badges.length > 10 && afterForged === 1, `${badges.length} chips, ${afterForged} new`);
