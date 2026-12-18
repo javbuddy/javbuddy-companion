@@ -37,13 +37,14 @@ jobs:
       - name: Build and zip
         run: npm run zip
 
-      # Before the E2E build, which clears .output.
       - name: Upload extension zip
         uses: actions/upload-artifact@v7
         with:
           name: javbuddy-companion-chrome
           path: .output/*-chrome.zip
           if-no-files-found: error
+          # .output is a dot directory, which upload-artifact skips by default.
+          include-hidden-files: true
 
       - name: E2E smoke test (headless Chrome, mock Javbuddy)
         run: |
