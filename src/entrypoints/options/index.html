@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Javbuddy Companion options</title>
+    <meta name="manifest.open_in_tab" content="true" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Javbuddy Companion</h1>
+
+      <section>
+        <h2>Javbuddy server</h2>
+        <form id="connection-form">
+          <label for="base-url">Address</label>
+          <input id="base-url" type="url" required placeholder="https://javbuddy.example.com" autocomplete="url" />
+          <p class="small muted">The address you open Javbuddy at, including a sub-path if it has one.</p>
+
+          <label for="api-key">API key</label>
+          <div class="row nowrap">
+            <input id="api-key" type="password" required autocomplete="off" spellcheck="false" placeholder="The value of Api__Key" />
+            <button id="toggle-key" type="button" class="secondary">Show</button>
+          </div>
+          <p class="small muted">
+            Javbuddy 0.14.0 or later, with <code>Api__Key</code> set. The key allows everything the API does, so treat it
+            like a password. It's stored only in this browser profile (not synced) and only the extension's own pages and
+            background can read it. Web pages never see it.
+          </p>
+
+          <div class="row">
+            <button type="submit">Save and connect</button>
+            <button id="test" type="button" class="secondary">Test connection</button>
+            <button id="details" type="button" class="secondary">Server details</button>
+          </div>
+        </form>
+        <p id="connection-msg" class="msg small" hidden></p>
+        <pre id="details-out" class="msg small" hidden></pre>
+      </section>
+
+      <section>
+        <h2>Sites</h2>
+        <p class="small muted">
+          The companion only runs where you enable it: use the toolbar button on a site and choose
+          <em>Enable on this site</em>, or <em>Scan this page</em> for a one-off look.
+        </p>
+        <ul id="sites"></ul>
+        <p id="no-sites" class="small muted">No sites enabled yet.</p>
+      </section>
+
+      <section>
+        <h2>Detection & display</h2>
+        <form id="prefs-form" class="stack">
+          <label class="check"><input id="ignore-case" type="checkbox" /> Also match lower-case codes (<code>abp-123</code>)</label>
+          <label class="check"><input id="no-hyphen" type="checkbox" /> Also match codes without a hyphen (<code>ABP123</code>)</label>
+          <label for="untracked-mode">Codes Javbuddy doesn't track</label>
+          <select id="untracked-mode">
+            <option value="subtle">Plain text with a dotted underline (hover to add)</option>
+            <option value="badge">A grey chip</option>
+            <option value="hidden">Don't mark them</option>
+          </select>
+          <label class="check"><input id="read-only" type="checkbox" /> Read-only: never change anything in Javbuddy (hides <em>Add to wanted</em>)</label>
+          <p id="prefs-msg" class="small muted">Changes apply to pages you open or rescan after saving.</p>
+        </form>
+      </section>
+
+      <section>
+        <h2>Privacy</h2>
+        <p class="small muted">
+          Only the codes found on a page are sent, and only to your own Javbuddy server. Page addresses, hostnames and
+          page text never leave the browser. No analytics, no third parties.
+        </p>
+      </section>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

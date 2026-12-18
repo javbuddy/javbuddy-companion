@@ -1,0 +1,10 @@
+@import '../../lib/page.css';
+body { width: 360px; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.spacer { flex: 1; }
+button.icon { padding: 2px 8px; font-size: 16px; }
+#code-list { list-style: none; margin: 0; padding: 0; max-height: 300px; overflow: auto; display: flex; flex-direction: column; gap: 2px; }
+#code-list li { display: flex; gap: 8px; align-items: center; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+#code-list li:hover { background: var(--panel); }
+#code-list .code { font-weight: 600; white-space: nowrap; }
+#code-list .title { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+footer { border-top: 1px solid var(--line); padding-top: 8px; }

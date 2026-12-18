@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Javbuddy Companion</title>
+    <meta name="manifest.type" content="browser_action" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header class="row">
+      <h1>Javbuddy Companion</h1>
+      <span class="spacer"></span>
+      <button id="options" class="secondary icon" title="Options" aria-label="Options">⚙</button>
+    </header>
+
+    <section id="setup" hidden>
+      <p class="msg">Connect to your Javbuddy server first.</p>
+      <button id="open-options">Open options</button>
+    </section>
+
+    <section id="site" hidden>
+      <h2 id="site-name"></h2>
+      <p id="site-state" class="small muted"></p>
+      <div class="row">
+        <button id="enable">Enable on this site</button>
+        <button id="disable" class="secondary" hidden>Disable on this site</button>
+        <button id="scan" class="secondary">Scan this page</button>
+      </div>
+    </section>
+
+    <section id="unsupported" hidden>
+      <p class="msg small">The companion can't run on this page.</p>
+    </section>
+
+    <p id="error" class="msg error small" hidden></p>
+
+    <section id="codes" hidden>
+      <h2 id="codes-title"></h2>
+      <ul id="code-list"></ul>
+    </section>
+
+    <footer class="row small">
+      <span id="queue" class="muted"></span>
+      <span class="spacer"></span>
+      <a id="open-javbuddy" href="#" hidden>Open Javbuddy</a>
+    </footer>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

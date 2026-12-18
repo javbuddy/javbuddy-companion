@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Javbuddy Companion test page</title>
+    <style>
+      body { font: 15px/1.6 system-ui, sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; }
+      .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+      .card { border: 1px solid #ddd; border-radius: 8px; padding: 10px; }
+      .card a { font-weight: 600; }
+      code { background: #f3f3f3; padding: 1px 4px; border-radius: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Javbuddy Companion test page</h1>
+    <p>With the mock server, these have every status:</p>
+    <ul>
+      <li>Got: ABP-123, SSIS-001 (written as <span>ssis001</span> only matches with the lower-case and no-hyphen options), FC2-PPV-1234567</li>
+      <li>Matched despite another spelling: <b>118ABP-0123</b> (distributor prefix, zero-padding), FC2 PPV 1234567</li>
+      <li>Wanted: IPX-456 · Downloading: MIDV-789 · Deleted: STARS-321</li>
+      <li>Untracked: JUQ-999, PRED-555</li>
+    </ul>
+
+    <h2>Inside links and file names</h2>
+    <div class="grid">
+      <div class="card"><a href="https://example.com/abp-123">[Group] ABP-123 1080p.mp4</a></div>
+      <div class="card"><a href="https://example.com/ipx-456">IPX-456 Some title</a></div>
+      <div class="card"><a href="https://example.com/juq-999">JUQ-999.mkv</a></div>
+    </div>
+
+    <h2>Should not be marked</h2>
+    <p>UTF-8, COVID-19, SHA-256, ISO-9001, RTX-4090, H264, CVE-2024-1234, <code>abp-123</code> (lower case, default options)</p>
+    <textarea rows="2" cols="40">ABP-123 in a textarea is left alone</textarea>
+
+    <h2>Added later</h2>
+    <p>Codes added after load (infinite scroll, SPAs) are picked up too:</p>
+    <div id="later"></div>
+    <button id="add">Add more codes</button>
+    <script>
+      const more = ['MIDV-789', 'NEW-100', 'ABP-123', 'SONE-200'];
+      let i = 0;
+      document.getElementById('add').addEventListener('click', () => {
+        const p = document.createElement('p');
+        p.textContent = `Loaded later: ${more[i++ % more.length]} and ${more[i++ % more.length]}`;
+        document.getElementById('later').append(p);
+      });
+      setTimeout(() => document.getElementById('add').click(), 1500);
+    </script>
+  </body>
+</html>
