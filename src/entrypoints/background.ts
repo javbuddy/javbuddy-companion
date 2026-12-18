@@ -13,6 +13,10 @@ import { CONTENT_SCRIPT_FILE, getEnabledSites, syncContentScriptRegistration } f
 const STATUS_TTL_MS = 5 * 60_000;
 const CACHE_PREFIX = 'status:';
 const MAX_POSTER_BYTES = 2 * 1024 * 1024;
+/** Raster types and SVG (shown as a CSS background image, where SVG runs no script). Anything else is no poster. */
+const POSTER_TYPES = /^image\/(jpeg|png|webp|gif|avif|svg\+xml)$/;
+/** storage.session holds 10 MB in all; past this the cached statuses are dropped and the cache starts again. */
+const CACHE_LIMIT_BYTES = 8 * 1024 * 1024;
 
 interface CachedStatus {
   info: CodeInfo;
@@ -39,8 +43,46 @@ function fail(e: unknown): { ok: false; error: string; kind?: string } {
   return { ok: false, error: (e as Error)?.message ?? String(e) };
 }
 
-/** Statuses for the codes, from the session cache where fresh, else in one batched request. */
-async function statuses(codes: string[]): Promise<Result<CodeInfo[]>> {
+async function clearCache(): Promise<void> {
+  const all = await browser.storage.session.get(null);
+  await browser.storage.session.remove(Object.keys(all).filter((k) => k.startsWith(CACHE_PREFIX)));
+}
+
+async function cacheBytes(): Promise<number> {
+  try {
+    return await browser.storage.session.getBytesInUse(null);
+  } catch {
+    return 0; // not measurable here: a failed write below still clears the cache
+  }
+}
+
+/** Caching is best effort: a full storage area clears the cache rather than failing the lookup. */
+async function cacheStatuses(infos: CodeInfo[]): Promise<void> {
+  const entries = Object.fromEntries(
+    infos.map((info) => [CACHE_PREFIX + info.code.toUpperCase(), { info, at: Date.now() } satisfies CachedStatus]),
+  );
+  try {
+    if ((await cacheBytes()) > CACHE_LIMIT_BYTES) await clearCache();
+  } catch {
+    // clearing failed: the write below may still fit
+  }
+  try {
+    await browser.storage.session.set(entries);
+  } catch {
+    try {
+      await clearCache();
+      await browser.storage.session.set(entries);
+    } catch {
+      // not cached this time
+    }
+  }
+}
+
+/**
+ * Statuses for the codes, from the session cache where fresh, else in one batched request. `refresh` skips the cache
+ * and any request already under way, which may have been sent before the library changed.
+ */
+async function statuses(codes: string[], refresh = false): Promise<Result<CodeInfo[]>> {
   const unique = [...new Set(codes.map((c) => c.toUpperCase()))];
   const conn = await getConnection();
   if (!conn) return { ok: false, error: 'Javbuddy is not set up yet: open the extension options.', kind: 'not-configured' };
@@ -52,24 +94,22 @@ async function statuses(codes: string[]): Promise<Result<CodeInfo[]>> {
 
   for (const code of unique) {
     const hit = cached[CACHE_PREFIX + code];
-    if (hit && now - hit.at < STATUS_TTL_MS) result.set(code, hit.info);
-    else if (inFlight.has(code)) result.set(code, inFlight.get(code)!);
+    if (!refresh && hit && now - hit.at < STATUS_TTL_MS) result.set(code, hit.info);
+    else if (!refresh && inFlight.has(code)) result.set(code, inFlight.get(code)!);
     else toFetch.push(code);
   }
 
   if (toFetch.length > 0) {
     const batch = getStatuses(conn, toFetch).then(async (items) => {
       const infos = items.map((s) => toInfo(conn, s));
-      await browser.storage.session.set(
-        Object.fromEntries(infos.map((info) => [CACHE_PREFIX + info.code.toUpperCase(), { info, at: Date.now() } satisfies CachedStatus])),
-      );
+      await cacheStatuses(infos);
       return infos;
     });
     toFetch.forEach((code, i) => {
       const p = batch.then((infos) => infos[i]!);
       inFlight.set(code, p);
       result.set(code, p);
-      p.finally(() => inFlight.delete(code)).catch(() => {});
+      p.finally(() => inFlight.get(code) === p && inFlight.delete(code)).catch(() => {});
     });
   }
 
@@ -89,8 +129,9 @@ async function add(code: string): Promise<Result<CodeInfo>> {
   } catch (e) {
     return fail(e);
   }
-  await browser.storage.session.remove(CACHE_PREFIX + code.toUpperCase());
-  const fresh = await statuses([code]);
+  // The new movie can also be what other spellings on other pages match: every cached answer may be stale now.
+  await clearCache();
+  const fresh = await statuses([code], true);
   return fresh.ok ? { ok: true, value: fresh.value[0]! } : fresh;
 }
 
@@ -113,10 +154,11 @@ async function poster(code: string): Promise<string | null> {
   try {
     const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(10_000) });
     const type = response.headers.get('content-type') ?? '';
-    if (!response.ok || !type.startsWith('image/')) return null;
+    const mime = type.split(';')[0]!.trim().toLowerCase();
+    if (!response.ok || !POSTER_TYPES.test(mime)) return null;
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.length > MAX_POSTER_BYTES) return null;
-    return `data:${type.split(';')[0]};base64,${toBase64(bytes)}`;
+    return `data:${mime};base64,${toBase64(bytes)}`;
   } catch {
     return null;
   }
@@ -139,10 +181,12 @@ async function injectIntoOpenTabs(patterns: string[]): Promise<void> {
   const enabled = new Set(await getEnabledSites());
   const targets = patterns.filter((p) => enabled.has(p));
   if (targets.length === 0) return;
+  const conn = await getConnection();
+  const server = conn ? new URL(conn.baseUrl).origin : null;
   const tabs = await browser.tabs.query({ url: targets });
   await Promise.all(
     tabs.map((tab) =>
-      tab.id === undefined
+      tab.id === undefined || (server && tab.url && new URL(tab.url).origin === server)
         ? undefined
         : browser.scripting.executeScript({ target: { tabId: tab.id }, files: [CONTENT_SCRIPT_FILE] }).catch(() => {}),
     ),
@@ -154,7 +198,7 @@ async function handle(message: BackgroundRequest, sender: Browser.runtime.Messag
     case 'get-config':
       return { configured: (await getConnection()) !== null, prefs: await getPrefs() } satisfies BackgroundResponses['get-config'];
     case 'get-statuses':
-      return statuses(message.codes.slice(0, 5000));
+      return statuses(message.codes.slice(0, 5000), message.refresh === true);
     case 'add-movie':
       return add(message.code);
     case 'get-poster':
@@ -189,8 +233,7 @@ export default defineBackground(() => {
   browser.storage.onChanged.addListener(async (changes, area) => {
     if (!isConnectionChange(changes, area)) return;
     // Another server means other answers: drop every cached status.
-    const all = await browser.storage.session.get(null);
-    await browser.storage.session.remove(Object.keys(all).filter((k) => k.startsWith(CACHE_PREFIX)));
+    await clearCache();
     await syncContentScriptRegistration();
   });
 

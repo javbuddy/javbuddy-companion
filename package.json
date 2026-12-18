@@ -12,7 +12,7 @@
     "test": "vitest run",
     "mock": "node dev/mock-javbuddy.mjs",
     "postinstall": "wxt prepare",
-    "build:e2e": "JBC_E2E=1 wxt build --mode e2e",
+    "build:e2e": "wxt build --mode e2e",
     "e2e": "node dev/e2e.mjs"
   },
   "devDependencies": {

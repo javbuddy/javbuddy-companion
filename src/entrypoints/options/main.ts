@@ -1,7 +1,7 @@
 import { browser } from 'wxt/browser';
 import { ApiError, getQueueStatus, getSystemStatus, normalizeBaseUrl, originPattern, type Connection } from '@/lib/api';
 import { getConnection, getPrefs, setConnection, setPrefs, type Prefs, type UntrackedMode } from '@/lib/settings';
-import { disableSite, getEnabledSites } from '@/lib/sites';
+import { disableSite, getEnabledSites, isAllSites, siteLabel } from '@/lib/sites';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const baseUrlInput = $<HTMLInputElement>('base-url');
@@ -101,7 +101,13 @@ async function renderSites() {
     ...sites.map((pattern) => {
       const li = document.createElement('li');
       const name = document.createElement('span');
-      name.textContent = pattern.replace(/\/\*$/, '');
+      name.textContent = siteLabel(pattern);
+      if (isAllSites(pattern)) {
+        // Removing a grant this wide could take the Javbuddy server's own access with it: leave it to Chrome.
+        name.textContent += " (change this in Chrome's site access for the extension)";
+        li.append(name);
+        return li;
+      }
       const remove = document.createElement('button');
       remove.className = 'secondary';
       remove.textContent = 'Disable';

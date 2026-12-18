@@ -23,16 +23,44 @@ export function sitePattern(pageUrl: string | undefined): string | null {
   }
 }
 
-/** The granted site patterns, without the Javbuddy server's own. */
+/** Grants that cover every site, from Chrome's "On all sites" site access. */
+const ALL_SITES = new Set(['<all_urls>', '*://*/*', 'http://*/*', 'https://*/*']);
+
+/** Whether a granted pattern is one site ("https://example.com/*"), as the popup grants them. */
+function isSitePattern(p: string): boolean {
+  return /^https?:\/\/[^*/]+\/\*$/.test(p);
+}
+
+/**
+ * The granted site patterns, without the Javbuddy server's own. A wildcard grant (the user set site access to "On
+ * all sites") is kept as it is: it enables the companion everywhere.
+ */
 export async function getEnabledSites(): Promise<string[]> {
   const granted = (await browser.permissions.getAll()).origins ?? [];
   const conn = await getConnection();
   const server = conn ? originPattern(conn.baseUrl) : null;
-  return granted.filter((p) => p !== server && /^https?:\/\/[^*]+\/\*$/.test(p)).sort();
+  return granted.filter((p) => p !== server && (isSitePattern(p) || ALL_SITES.has(p))).sort();
 }
 
-export async function isSiteEnabled(pattern: string): Promise<boolean> {
-  return (await getEnabledSites()).includes(pattern);
+/** Whether the pattern is a grant for all sites (Chrome's "On all sites"), which is Chrome's to change, not ours. */
+export function isAllSites(pattern: string): boolean {
+  return ALL_SITES.has(pattern);
+}
+
+/** How a granted pattern reads in the options page. */
+export function siteLabel(pattern: string): string {
+  if (pattern === '<all_urls>' || pattern === '*://*/*') return 'All sites';
+  if (ALL_SITES.has(pattern)) return `All ${pattern.slice(0, pattern.indexOf(':'))} sites`;
+  return pattern.replace(/\/\*$/, '');
+}
+
+/** Whether the site is enabled: by its own grant ('site'), only by a grant for all sites ('all'), or not (null). */
+export async function siteEnabledBy(pattern: string): Promise<'site' | 'all' | null> {
+  const sites = await getEnabledSites();
+  if (sites.includes(pattern)) return 'site';
+  const scheme = pattern.slice(0, pattern.indexOf(':'));
+  const all = sites.some((p) => p === '<all_urls>' || p === '*://*/*' || p === `${scheme}://*/*`);
+  return all ? 'all' : null;
 }
 
 /** Must run in a user gesture (a click in the popup or options page). */
@@ -65,9 +93,13 @@ async function syncNow(): Promise<void> {
     return;
   }
 
+  // The companion never runs on Javbuddy itself, also when a grant for all sites covers its address.
+  const conn = await getConnection();
+  const wildcard = sites.some((p) => ALL_SITES.has(p));
   const script = {
     id: CONTENT_SCRIPT_ID,
     matches: sites,
+    excludeMatches: wildcard && conn ? [originPattern(conn.baseUrl)] : [],
     js: [CONTENT_SCRIPT_FILE],
     runAt: 'document_idle' as const,
     allFrames: false,
