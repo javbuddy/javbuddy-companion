@@ -25,7 +25,8 @@ const browser = await puppeteer.launch({
   executablePath,
   headless: process.env.HEADFUL ? false : 'new',
   enableExtensions: [extensionPath],
-  args: ['--no-first-run', '--no-default-browser-check'],
+  // Ubuntu 24.04 runners block the user namespaces Chrome's sandbox needs, so CI runs it without.
+  args: ['--no-first-run', '--no-default-browser-check', ...(process.env.CI ? ['--no-sandbox'] : [])],
 });
 
 try {
